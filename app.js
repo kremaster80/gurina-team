@@ -1,6 +1,6 @@
 'use strict';
 
-const config = { socials: [] };
+const config = { socials: [], managerUrl: '' }; // Set the approved HTTPS contact URL here.
 
 const plans = [
   {
@@ -160,6 +160,14 @@ tabs.forEach((button, index) => button.addEventListener('click', () => scrollToP
 comparison.addEventListener('scroll', syncTabs, { passive: true });
 window.addEventListener('resize', syncTabs, { passive: true });
 syncTabs();
+
+const managerLink = document.querySelector('#manager-link');
+if (managerLink && config.managerUrl.startsWith('https://')) {
+  managerLink.href = config.managerUrl;
+  managerLink.target = '_blank';
+  managerLink.rel = 'noopener noreferrer';
+  managerLink.removeAttribute('aria-disabled');
+}
 
 const socials = document.querySelector('#socials');
 for (const social of config.socials) {
