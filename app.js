@@ -74,95 +74,60 @@ const el = (tag, cls, text) => {
   return node;
 };
 
-const [full, light, home] = plans;
-const yes = (plan, i) => ({ text: plan.items[i], ok: true });
-const no = (i) => ({ text: light.no[i], ok: false });
-
-// Shared conditions first, then distinct included conditions, then explicit Light exclusions.
-// Keep different promises in separate rows. Empty cells mean not specified.
-const rows = [
-  [[yes(full,0)],  [yes(light,0)],  []],
-  [[yes(full,5)],  [yes(light,4)],  [yes(home,4)]],
-  [[yes(full,6)],  [yes(light,5)],  []],
-  [[yes(full,8)],  [yes(light,7)],  [yes(home,5)]],
-  [[yes(full,9)],  [yes(light,8)],  [yes(home,6)]],
-  [[yes(full,10)], [yes(light,9)],  [yes(home,7)]],
-
-  [[yes(full,1)], [yes(light,1)], [yes(home,1)]],
-  [[], [], [yes(home,0)]],
-  [[], [yes(light,2)], []],
-  [[], [yes(light,3)], []],
-  [[], [yes(light,6)], []],
-  [[], [yes(light,10)], [yes(home,8)]],
-
-  [[yes(full,4), yes(full,7)], [no(0)], []],
-  [[yes(full,3)], [no(1)], [yes(home,3)]],
-  [[yes(full,2)], [no(2)], [yes(home,2)]],
-  [[{ text: full.highlight, ok: true }], [no(3)], []]
-];
-
-const head = document.querySelector('#plan-head');
-const body = document.querySelector('#plan-rows');
-
-for (const plan of plans) {
-  const th = el('th');
-  th.scope = 'col';
-  th.append(
-    el('div', 'plan-title', plan.title),
+// Common conditions in the same order, then tariff-specific benefits, then explicit exclusions.
+// Each column has its own compact list: no placeholder cells or artificial row gaps.
+const orders = [[5,8,9,10,1,0,6,3,2,4,7],[4,7,8,9,1,0,5,2,3,6,10],[4,5,6,7,1,3,2,0,8]];
+const track = document.querySelector('#plan-track');
+for (const [index, plan] of plans.entries()) {
+  const column = el('article', 'plan-column');
+  const heading = el('div', 'plan-heading');
+  const title = el('h3', 'plan-title', plan.title);
+  title.id = 'plan-title-' + plan.id;
+  column.setAttribute('aria-labelledby', title.id);
+  heading.append(
+    title,
     el('div', 'plan-price', plan.price),
     el('div', 'plan-early', 'предварительный список заходит за ' + plan.early)
   );
-  head.append(th);
-}
-
-for (const row of rows) {
-  const tr = el('tr');
-  for (const items of row) {
-    const td = el('td');
-    if (!items.length) {
-      const dash = el('span', 'unspecified', '—');
-      dash.setAttribute('aria-label', 'Не указано');
-      td.append(dash);
-    }
-    for (const item of items) {
-      const line = el('div', 'feature' + (item.ok ? '' : ' excluded'));
-      const mark = el('span', 'mark', item.ok ? '✓' : '✕');
-      mark.setAttribute('aria-label', item.ok ? 'Входит' : 'Не входит');
-      line.append(mark, el('span', '', item.text));
-      td.append(line);
-    }
-    tr.append(td);
+  column.append(heading);
+  const list = el('ul', 'plan-features');
+  const items = orders[index].map(i => ({text:plan.items[i], ok:true}));
+  if (plan.highlight) items.push({text:plan.highlight, ok:true});
+  for (const text of plan.no || []) items.push({text, ok:false});
+  for (const item of items) {
+    const line = el('li', 'feature' + (item.ok ? '' : ' excluded'));
+    const mark = el('span', 'mark', item.ok ? '✓' : '✕');
+    mark.setAttribute('aria-label', item.ok ? 'Входит' : 'Не входит');
+    line.append(mark, el('span', '', item.text));
+    list.append(line);
   }
-  body.append(tr);
+  column.append(list);
+  track.append(column);
 }
 
 const comparison = document.querySelector('#comparison');
 const tabs = [...document.querySelectorAll('[data-plan]')];
-
+const columns = [...track.children];
 function columnWidth() {
-  const cell = head.firstElementChild;
-  return cell ? cell.getBoundingClientRect().width : comparison.clientWidth;
+  return columns[0].getBoundingClientRect().width;
 }
-
 function currentIndex() {
-  const width = Math.max(columnWidth(), 1);
-  return Math.min(2, Math.max(0, Math.round(comparison.scrollLeft / width)));
+  const max = comparison.scrollWidth - comparison.clientWidth;
+  if (max > 1 && comparison.scrollLeft >= max - 3) return columns.length - 1;
+  return Math.min(columns.length - 1, Math.max(0, Math.round(comparison.scrollLeft / Math.max(columnWidth(), 1))));
 }
-
 function syncTabs() {
   const active = currentIndex();
   tabs.forEach((button, index) => {
     button.setAttribute('aria-pressed', String(index === active));
   });
 }
-
 function scrollToPlan(index) {
   comparison.scrollTo({
-    left: index * columnWidth(),
+    left: Math.min(index * columnWidth(), comparison.scrollWidth - comparison.clientWidth),
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   });
 }
-
 tabs.forEach((button, index) => button.addEventListener('click', () => scrollToPlan(index)));
 comparison.addEventListener('scroll', syncTabs, { passive: true });
 window.addEventListener('resize', syncTabs, { passive: true });
