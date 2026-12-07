@@ -131,31 +131,16 @@ main,footer{max-width:1180px;margin:0 auto}
   scrollbar-width:none;
 }
 .comparison::-webkit-scrollbar{display:none}
-.comparison table{
-  width:255%;
-  border-collapse:separate;
-  border-spacing:0;
-  table-layout:fixed;
-}
-.comparison th,.comparison td{
-  width:33.333%;
-  vertical-align:top;
-  text-align:left;
-  padding:15px 15px 16px;
-  border-right:1px solid var(--line-soft);
-  border-bottom:1px solid var(--line-soft);
-}
-.comparison th:last-child,.comparison td:last-child{border-right:0}
-.comparison tr:last-child td{border-bottom:0}
-.comparison th{
-  position:sticky; top:0;
-  background:rgba(17,17,17,.72);
-  backdrop-filter:blur(14px);
-  -webkit-backdrop-filter:blur(14px);
-  scroll-snap-align:start;
-  padding-top:18px;
-  padding-bottom:18px;
-}
+.plan-track{display:flex;align-items:stretch;width:255%}
+.plan-column{flex:0 0 33.333333%;min-width:0;scroll-snap-align:start;border-right:1px solid var(--line-soft)}
+.plan-column:last-child{border-right:0}
+.plan-heading{background:rgba(17,17,17,.72);padding:18px 15px;border-bottom:1px solid var(--line-soft)}
+.plan-heading .plan-title{min-height:2.16em}
+.plan-features{margin:0;padding:0;list-style:none}
+.plan-features .feature{margin:0;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
+.plan-features .feature:last-child{border-bottom:0}
+.plan-features .feature.excluded:not(.excluded + .excluded){border-top:1px solid var(--line)}
+.plan-features .feature>span:last-child{min-width:0;overflow-wrap:break-word}
 .plan-title{
   font-size:22px;
   font-weight:700;
@@ -194,12 +179,6 @@ main,footer{max-width:1180px;margin:0 auto}
 }
 .feature.excluded .mark{color:var(--red)}
 .feature.excluded{color:rgba(255,255,255,.88)}
-.unspecified{
-  display:inline-block;
-  color:var(--muted-2);
-  font-size:20px;
-  line-height:1;
-}
 
 footer{padding:18px 20px calc(22px + env(safe-area-inset-bottom))}
 .socials,
@@ -258,9 +237,9 @@ footer{padding:18px 20px calc(22px + env(safe-area-inset-bottom))}
 @media (min-width: 900px){
   .hero{min-height:72svh;padding:34px 34px 28px}
   .plans{padding:20px 34px 0}
-  .comparison table{width:100%}
-  .comparison th,.comparison td{padding:18px 18px 19px}
-  .plan-nav{width:min(520px,100%)}
+  .plan-track{width:100%}
+  .plan-heading{padding:18px}.plan-features .feature{padding:14px 18px}
+  .plan-nav{display:none}
   footer{padding-left:34px;padding-right:34px}
 }
 
