@@ -8,12 +8,33 @@ const plans = [
  {id:'home',title:'Я дома',price:'12 000 ₽',early:'10 000 ₽',kicker:'03 / Домашний формат',items:['групповые онлайн тренировки с тренером в живом формате (*при желании Вы можете приобрести за отдельную плату индивидуальные тренировки)','расчет БЖУ и его корректировка под форму раз в 12-14 дней','ежедневная проверка дневника питания','ежедневная обратная связь','онлайн растяжка 1 раз в неделю','прямые эфиры от Виктории 2 раза в месяц','ежемесячные челенджи с призами за лучший результат','полезные файлы облегчающие внедрение рекомендаций в свою жизнь','каждая корректировка БЖУ и рекомендаций проходит через личный отчет Виктории от вашего тренера']}
 ];
 const el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!==undefined)x.textContent=txt;return x};
-function cta(){let a;if(config.enrollmentUrl.startsWith('https://')){a=el('a','outline plan-cta','Выбрать тариф');a.href=config.enrollmentUrl;a.rel='noopener noreferrer';}else{a=el('a','outline plan-cta','Контакты проекта');a.href='#contacts';}return a;}
-function planCard(p,details=false){const card=el('article','plan '+p.id);const head=el('div','plan-head');head.append(el('div','plan-kicker',p.kicker),el('h3','',p.title),el('div','price',p.price),el('p','early','Предварительный список — '+p.early));const body=el('div','plan-body');const ul=el('ul');for(const item of p.items)ul.append(el('li','',item));if(p.no?.length){ul.append(el('li','excluded-heading','Не входит в тариф'));for(const item of p.no)ul.append(el('li','no',item))}body.append(ul);if(p.highlight)body.append(el('p','highlight',p.highlight));if(p.id==='home'){head.append(cta());card.append(head,body)}else{card.append(head,body,cta())}return card;}
-const pair=document.querySelector('#pair');plans.slice(0,2).forEach(p=>{pair.append(planCard(p));document.querySelector('#mobile-details').append(planCard(p,true));});document.querySelector('#home-plan').append(planCard(plans[2]));
-const toggle=document.querySelector('#toggle-details');toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!open));document.querySelector('#mobile-details').hidden=open;toggle.lastElementChild.textContent=open?'＋':'−';});
-const socials=document.querySelector('#socials');for(const s of config.socials){if(!s.url.startsWith('https://'))continue;const a=el('a','outline',s.label);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';socials.append(a)}if(socials.childElementCount)document.querySelector('#social-placeholder').hidden=true;
-const menu=document.querySelector('.menu'),nav=document.querySelector('#nav');function closeMenu(){menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Открыть меню');nav.classList.remove('open')}menu.addEventListener('click',()=>{if(nav.classList.contains('open'))closeMenu();else{nav.classList.add('open');menu.setAttribute('aria-expanded','true');menu.setAttribute('aria-label','Закрыть меню')}});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+const [full,light,home]=plans;
+const included=(plan,i)=>({text:plan.items[i],yes:true});
+const excluded=(i)=>({text:light.no[i],yes:false});
+// Align the original wording by subject. A dash means not specified, not excluded.
+const rows=[
+ [[included(full,0)],[included(light,0)],[included(home,0)]],
+ [[included(full,1)],[included(light,1)],[included(home,1)]],
+ [[included(full,2)],[excluded(2)],[included(home,2)]],
+ [[included(full,3)],[included(light,2),excluded(1)],[included(home,3)]],
+ [[included(full,4)],[included(light,3),excluded(0)],[]],
+ [[included(full,5)],[included(light,4)],[included(home,4)]],
+ [[included(full,6)],[included(light,5)],[]],
+ [[included(full,7)],[included(light,6)],[]],
+ [[included(full,8)],[included(light,7)],[included(home,5)]],
+ [[included(full,9)],[included(light,8)],[included(home,6)]],
+ [[included(full,10)],[included(light,9)],[included(home,7)]],
+ [[{text:full.highlight,yes:true}],[included(light,10),excluded(3)],[included(home,8)]]
+];
+const head=document.querySelector('#plan-head'),body=document.querySelector('#plan-rows');
+for(const p of plans){const th=el('th','plan-heading');th.scope='col';th.append(el('h3','',p.title),el('p','price',p.price),el('p','early','предварительный список заходит за '+p.early));head.append(th)}
+for(const row of rows){const tr=el('tr');for(const items of row){const td=el('td');if(!items.length){const dash=el('span','unspecified','—');dash.setAttribute('aria-label','Не указано');td.append(dash)}for(const item of items){const line=el('div','feature'+(item.yes?'':' excluded'));const mark=el('span','mark',item.yes?'✓':'✕');mark.setAttribute('aria-label',item.yes?'Входит':'Не входит');line.append(mark,el('span','',item.text));td.append(line)}tr.append(td)}body.append(tr)}
+const comparison=document.querySelector('#comparison'),tabs=[...document.querySelectorAll('[data-plan]')];
+const widths=()=>head.firstElementChild.getBoundingClientRect().width;
+function updateTab(){const max=comparison.scrollWidth-comparison.clientWidth;const i=max>1&&comparison.scrollLeft>=max-4?2:Math.min(2,Math.round(comparison.scrollLeft/widths()));tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))}
+tabs.forEach((b,i)=>b.addEventListener('click',()=>comparison.scrollTo({left:i*widths(),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})));
+comparison.addEventListener('scroll',updateTab,{passive:true});window.addEventListener('resize',updateTab,{passive:true});
+const socials=document.querySelector('#socials');for(const s of config.socials){if(!s.url.startsWith('https://'))continue;const a=el('a','',s.label);a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';socials.append(a)}socials.hidden=!socials.childElementCount;
 const cookie=document.querySelector('#cookie-banner');const key='gurina-cookie-choice-v1';function stored(){try{return localStorage.getItem(key)}catch{return null}}function save(choice){try{localStorage.setItem(key,JSON.stringify({choice,at:new Date().toISOString()}))}catch{}cookie.hidden=true;}cookie.hidden=!!stored();document.querySelector('#cookie-all').addEventListener('click',()=>save('all'));document.querySelector('#cookie-essential').addEventListener('click',()=>save('essential'));document.querySelector('#cookie-settings').addEventListener('click',()=>{cookie.hidden=false;document.querySelector('#cookie-essential').focus()});
 // Scroll-scrub with a continuous playhead and fractional-frame blending.
 const canvas=document.querySelector('#motion'),ctx=canvas.getContext('2d',{alpha:false});
@@ -46,7 +67,7 @@ function paintImage(img,alpha){
 }
 function draw(a,b,f,n){
  if(!a)return;
- ctx.fillStyle='#181816';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#101010';ctx.fillRect(0,0,canvas.width,canvas.height);
  paintImage(a,1);if(b&&b!==a&&f>0)paintImage(b,f);
  lastDraw={a,b,f,n};canvas.dataset.frame=n.toFixed(2);
 }
@@ -71,7 +92,6 @@ function render(now){
    else if(b&&(!lastDraw||Math.abs(lastDraw.n-position)>2))draw(b,b,0,hi);
  }
  dirty=false;preload();
- document.querySelector('.sticky-cta').classList.toggle('visible',scrollY>innerHeight*.65&&document.querySelector('#plans').getBoundingClientRect().top>innerHeight*.3);
  if(Math.abs(target-position)>.012)schedule();else lastTime=0;
 }
 function resize(){
