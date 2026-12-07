@@ -78,20 +78,27 @@ const [full, light, home] = plans;
 const yes = (plan, i) => ({ text: plan.items[i], ok: true });
 const no = (i) => ({ text: light.no[i], ok: false });
 
-// Aligned by meaning. Empty array means “not specified”, not “excluded”.
+// Shared conditions first, then distinct included conditions, then explicit Light exclusions.
+// Keep different promises in separate rows. Empty cells mean not specified.
 const rows = [
-  [[yes(full,0)], [yes(light,0)], [yes(home,0)]],
+  [[yes(full,0)],  [yes(light,0)],  []],
+  [[yes(full,5)],  [yes(light,4)],  [yes(home,4)]],
+  [[yes(full,6)],  [yes(light,5)],  []],
+  [[yes(full,8)],  [yes(light,7)],  [yes(home,5)]],
+  [[yes(full,9)],  [yes(light,8)],  [yes(home,6)]],
+  [[yes(full,10)], [yes(light,9)],  [yes(home,7)]],
+
   [[yes(full,1)], [yes(light,1)], [yes(home,1)]],
-  [[yes(full,2)], [no(2)],        [yes(home,2)]],
-  [[yes(full,3)], [yes(light,2), no(1)], [yes(home,3)]],
-  [[yes(full,4)], [yes(light,3), no(0)], []],
-  [[yes(full,5)], [yes(light,4)], [yes(home,4)]],
-  [[yes(full,6)], [yes(light,5)], []],
-  [[yes(full,7)], [yes(light,6)], []],
-  [[yes(full,8)], [yes(light,7)], [yes(home,5)]],
-  [[yes(full,9)], [yes(light,8)], [yes(home,6)]],
-  [[yes(full,10)], [yes(light,9)], [yes(home,7)]],
-  [[{ text: full.highlight, ok: true }], [yes(light,10), no(3)], [yes(home,8)]]
+  [[], [], [yes(home,0)]],
+  [[], [yes(light,2)], []],
+  [[], [yes(light,3)], []],
+  [[], [yes(light,6)], []],
+  [[], [yes(light,10)], [yes(home,8)]],
+
+  [[yes(full,4), yes(full,7)], [no(0)], []],
+  [[yes(full,3)], [no(1)], [yes(home,3)]],
+  [[yes(full,2)], [no(2)], [yes(home,2)]],
+  [[{ text: full.highlight, ok: true }], [no(3)], []]
 ];
 
 const head = document.querySelector('#plan-head');
