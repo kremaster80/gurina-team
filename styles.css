@@ -267,3 +267,10 @@ footer{padding:18px 20px calc(22px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
 }
+
+/* Single enrollment action after the comparison widget. */
+.enrollment{display:flex;align-items:center;justify-content:center;text-align:center;min-height:58px;margin:20px auto 4px;padding:15px 20px;width:min(100%,460px);border:1px solid rgba(255,255,255,.32);border-radius:16px;background:rgba(255,255,255,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text);font-size:16px;font-weight:600;letter-spacing:-.02em;transition:background .2s,border-color .2s}
+.enrollment[href]:hover,.enrollment[href]:focus-visible{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.65)}
+.enrollment[href]:active{background:rgba(255,255,255,.28)}
+.enrollment[aria-disabled=true]{cursor:default}
+@media(min-width:900px){.enrollment{margin-top:28px}}
