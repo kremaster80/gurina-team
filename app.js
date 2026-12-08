@@ -74,43 +74,77 @@ const el = (tag, cls, text) => {
   return node;
 };
 
-// Common conditions in the same order, then tariff-specific benefits, then explicit exclusions.
-// Each column has its own compact list: no placeholder cells or artificial row gaps.
-const orders = [[5,8,9,10,1,0,6,3,2,4,7],[4,7,8,9,1,0,5,2,3,6,10],[4,5,6,7,1,3,2,0,8]];
+// Compare equivalent topics in real shared rows, not independent list offsets.
+// Only the remaining plan-specific conditions use compact independent lists.
+const sharedRows = [[5,4,4],[8,7,5],[9,8,6],[10,9,7],[1,1,1],[3,2,3],[2,null,2],[0,0,0]];
+const extraOrders = [[6,4,7],[5,3,6,10],[8]];
 const track = document.querySelector('#plan-track');
-for (const [index, plan] of plans.entries()) {
-  const column = el('article', 'plan-column');
-  const heading = el('div', 'plan-heading');
-  const title = el('h3', 'plan-title', plan.title);
-  title.id = 'plan-title-' + plan.id;
-  column.setAttribute('aria-labelledby', title.id);
-  heading.append(
-    title,
+const table = el('table', 'plan-table');
+table.setAttribute('aria-label', 'Сравнение трёх тарифов');
+const head = el('thead');
+const headRow = el('tr');
+for (const plan of plans) {
+  const th = el('th', 'plan-heading');
+  th.scope = 'col';
+  th.append(el('h3', 'plan-title', plan.title),
     el('div', 'plan-price', plan.price),
-    el('div', 'plan-early', 'предварительный список заходит за ' + plan.early)
-  );
-  column.append(heading);
-  const list = el('ul', 'plan-features');
-  const items = orders[index].map(i => ({text:plan.items[i], ok:true}));
-  if (plan.highlight) items.push({text:plan.highlight, ok:true});
-  for (const text of plan.no || []) items.push({text, ok:false});
-  for (const item of items) {
-    const line = el('li', 'feature' + (item.ok ? '' : ' excluded'));
-    const mark = el('span', 'mark', item.ok ? '✓' : '✕');
-    mark.setAttribute('aria-label', item.ok ? 'Входит' : 'Не входит');
-    line.append(mark, el('span', '', item.text));
-    list.append(line);
-  }
-  column.append(list);
-  track.append(column);
+    el('div', 'plan-early', 'предварительный список заходит за ' + plan.early));
+  headRow.append(th);
 }
+head.append(headRow);
+table.append(head);
+const body = el('tbody');
+function feature(text, status = 'included', tag = 'div') {
+  const line = el(tag, 'feature' + (status === 'excluded' ? ' excluded' : status === 'note' ? ' note' : ''));
+  if (status !== 'note') {
+    const mark = el('span', 'mark', status === 'excluded' ? '✕' : '✓');
+    mark.setAttribute('aria-label', status === 'excluded' ? 'Не входит' : 'Входит');
+    line.append(mark);
+  }
+  line.append(el('span', 'feature-text', text));
+  return line;
+}
+// The original Light exclusion explicitly says that the diary is kept independently.
+// Show this factual note on the aligned diary row, and its exclusion at the bottom.
+const diaryExclusion = plans[1].no[2];
+const diaryParts = diaryExclusion.match(/^(.+?) \((.+)\)$/);
+if (!diaryParts) throw new Error('Unexpected Light diary wording');
+for (const [rowIndex, row] of sharedRows.entries()) {
+  const tr = el('tr', 'shared-row');
+  tr.dataset.row = String(rowIndex);
+  row.forEach((itemIndex, planIndex) => {
+    const td = el('td');
+    if (itemIndex === null) {
+      td.append(feature(diaryParts[2], 'note'));
+    } else {
+      td.append(feature(plans[planIndex].items[itemIndex]));
+    }
+    tr.append(td);
+  });
+  body.append(tr);
+}
+// One continuous glass widget. Separate lists below the aligned rows avoid
+// implying that unrelated benefits are equivalent or adding empty cells.
+const extraRow = el('tr', 'extras-row');
+for (const [index, plan] of plans.entries()) {
+  const td = el('td');
+  const list = el('ul', 'plan-features');
+  for (const i of extraOrders[index]) list.append(feature(plan.items[i], 'included', 'li'));
+  if (plan.highlight) list.append(feature(plan.highlight, 'included', 'li'));
+  for (const [i, text] of (plan.no || []).entries()) {
+    list.append(feature(i === 2 ? diaryParts[1] : text, 'excluded', 'li'));
+  }
+  td.append(list);
+  extraRow.append(td);
+}
+body.append(extraRow);
+table.append(body);
+track.append(table);
 
 const comparison = document.querySelector('#comparison');
 const tabs = [...document.querySelectorAll('[data-plan]')];
-const columns = [...track.children];
-function columnWidth() {
-  return columns[0].getBoundingClientRect().width;
-}
+const columns = [...headRow.children];
+function columnWidth() { return columns[0].getBoundingClientRect().width; }
 function currentIndex() {
   const max = comparison.scrollWidth - comparison.clientWidth;
   if (max > 1 && comparison.scrollLeft >= max - 3) return columns.length - 1;
@@ -124,12 +158,17 @@ function syncTabs() {
 }
 function scrollToPlan(index) {
   comparison.scrollTo({
-    left: Math.min(index * columnWidth(), comparison.scrollWidth - comparison.clientWidth),
+    left: Math.max(0, Math.min(index * columnWidth(), comparison.scrollWidth - comparison.clientWidth)),
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
   });
 }
 tabs.forEach((button, index) => button.addEventListener('click', () => scrollToPlan(index)));
 comparison.addEventListener('scroll', syncTabs, { passive: true });
+comparison.addEventListener('keydown', event => {
+  if (event.target !== comparison || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  scrollToPlan(Math.max(0, Math.min(columns.length - 1, currentIndex() + (event.key === 'ArrowRight' ? 1 : -1))));
+});
 window.addEventListener('resize', syncTabs, { passive: true });
 syncTabs();
 
