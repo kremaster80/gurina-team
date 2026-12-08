@@ -151,9 +151,9 @@ let activePlan = 0;
 let gesture = null;
 let heightTimer = 0;
 let moving = false;
+let lastWidth = comparison.clientWidth;
 const clampPlan = i => Math.max(0, Math.min(columns.length - 1, i));
 const pageTransform = i => 'translate3d(' + (-100 * i / columns.length) + '%,0,0)';
-
 function planHeight(index) {
   return Math.ceil(lists[index].getBoundingClientRect().bottom - table.getBoundingClientRect().top + 1);
 }
@@ -173,80 +173,91 @@ function finishTransition() {
 }
 function selectPlan(index, animate = true) {
   index = clampPlan(index);
-  const previous = activePlan;
   gesture = null;
   clearTimeout(heightTimer);
   moving = animate && !reducedMotion.matches;
-  // Do not clip either tariff while it is moving. Shrink to its exact height at the end.
   if (moving) {
-    const height = Math.max(planHeight(previous), planHeight(index), comparison.clientHeight);
-    if (height > 0) comparison.style.height = height + 'px';
+    comparison.style.height = Math.max(planHeight(activePlan), planHeight(index), comparison.clientHeight) + 'px';
   }
   activePlan = index;
   paintTabs();
-  track.style.transition = moving ? 'transform 280ms cubic-bezier(.22,.75,.22,1)' : 'none';
+  track.style.transition = moving ? 'transform 260ms cubic-bezier(.22,.75,.22,1)' : 'none';
   track.style.transform = pageTransform(index);
-  if (moving) heightTimer = setTimeout(finishTransition, 340);
+  if (moving) heightTimer = setTimeout(finishTransition, 320);
   else finishTransition();
 }
-function visualOffset() {
-  const transform = getComputedStyle(track).transform;
-  try { return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41; }
-  catch { return -activePlan * comparison.clientWidth; }
+function beginGesture(x, y, id, type) {
+  gesture = {x, y, id, type, axis:null, index:activePlan, time:performance.now(), offset:0};
 }
+function moveGesture(x, y, event) {
+  const g = gesture;
+  if (!g) return;
+  const dx = x - g.x, dy = y - g.y;
+  if (!g.axis) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+    if (Math.abs(dy) >= Math.abs(dx)) { gesture = null; return; }
+    g.axis = 'x';
+    g.offset = track.getBoundingClientRect().left - comparison.getBoundingClientRect().left;
+    clearTimeout(heightTimer);
+    moving = false;
+    track.style.transition = 'none';
+  }
+  if (event.cancelable) event.preventDefault();
+  const width = comparison.clientWidth;
+  const min = -clampPlan(g.index + 1) * width;
+  const max = -clampPlan(g.index - 1) * width;
+  const offset = Math.max(min, Math.min(max, g.offset + dx));
+  track.style.transform = 'translate3d(' + offset + 'px,0,0)';
+}
+function endGesture(x, cancelled = false) {
+  const g = gesture;
+  gesture = null;
+  if (!g || g.axis !== 'x') return;
+  const dx = x - g.x;
+  const elapsed = Math.max(1, performance.now() - g.time);
+  const threshold = Math.min(60, comparison.clientWidth * .17);
+  const advance = Math.abs(dx) >= threshold || (Math.abs(dx) >= 25 && Math.abs(dx) / elapsed >= .35);
+  // Flush the drag position before enabling the release transition.
+  track.getBoundingClientRect();
+  selectPlan(cancelled || !advance ? g.index : g.index + (dx < 0 ? 1 : -1));
+}
+// Touch Events explicitly cancel only horizontal drags. This avoids iOS
+// pointer cancellation and leaves vertical scrolling and pinch zoom native.
+comparison.addEventListener('touchstart', event => {
+  if (event.touches.length !== 1) { if (gesture) endGesture(gesture.x, true); return; }
+  const t = event.touches[0];
+  beginGesture(t.clientX, t.clientY, t.identifier, 'touch');
+}, {passive:true});
+comparison.addEventListener('touchmove', event => {
+  if (gesture?.type !== 'touch') return;
+  if (event.touches.length !== 1) { endGesture(gesture.x, true); return; }
+  const t = [...event.touches].find(t => t.identifier === gesture.id);
+  if (t) moveGesture(t.clientX, t.clientY, event);
+}, {passive:false});
+comparison.addEventListener('touchend', event => {
+  if (gesture?.type !== 'touch') return;
+  const t = [...event.changedTouches].find(t => t.identifier === gesture.id);
+  if (t) endGesture(t.clientX);
+}, {passive:true});
+comparison.addEventListener('touchcancel', () => {
+  if (gesture?.type === 'touch') endGesture(gesture.x, true);
+}, {passive:true});
+// Mouse drag uses a separate path; touch is never handled twice.
+comparison.addEventListener('mousedown', event => {
+  if (event.button !== 0 || event.sourceCapabilities?.firesTouchEvents) return;
+  beginGesture(event.clientX, event.clientY, 0, 'mouse');
+});
+window.addEventListener('mousemove', event => {
+  if (gesture?.type === 'mouse') moveGesture(event.clientX, event.clientY, event);
+});
+window.addEventListener('mouseup', event => {
+  if (gesture?.type === 'mouse') endGesture(event.clientX);
+});
+window.addEventListener('blur', () => { if (gesture?.type === 'mouse') endGesture(gesture.x, true); });
 tabs.forEach((button, index) => button.addEventListener('click', () => selectPlan(index)));
 track.addEventListener('transitionend', event => {
   if (event.target === track && event.propertyName === 'transform' && !gesture) finishTransition();
 });
-
-// One controller owns the horizontal position. No native horizontal scroll,
-// no scroll-snap races, no delayed scrollend corrections on iOS.
-comparison.addEventListener('pointerdown', event => {
-  if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-  gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, axis:null,
-    index:activePlan, time:performance.now(), offset:0};
-}, {passive:true});
-comparison.addEventListener('pointermove', event => {
-  const g = gesture;
-  if (!g || g.id !== event.pointerId) return;
-  const dx = event.clientX - g.x, dy = event.clientY - g.y;
-  if (!g.axis) {
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-    if (Math.abs(dy) >= Math.abs(dx)) { gesture = null; return; }
-    g.axis = 'x';
-    g.offset = visualOffset();
-    clearTimeout(heightTimer);
-    moving = false;
-    track.style.transition = 'none';
-    comparison.style.height = Math.max(planHeight(g.index),
-      planHeight(clampPlan(g.index - 1)), planHeight(clampPlan(g.index + 1))) + 'px';
-    try { comparison.setPointerCapture(event.pointerId); } catch {}
-  }
-  if (g.axis === 'x') {
-    const width = comparison.clientWidth;
-    const min = -clampPlan(g.index + 1) * width;
-    const max = -clampPlan(g.index - 1) * width;
-    const offset = Math.max(min, Math.min(max, g.offset + dx));
-    track.style.transform = 'translate3d(' + offset + 'px,0,0)';
-    if (event.cancelable) event.preventDefault();
-  }
-}, {passive:false});
-function releaseGesture(event, cancelled = false) {
-  const g = gesture;
-  if (!g || g.id !== event.pointerId) return;
-  gesture = null;
-  if (g.axis !== 'x') return;
-  const dx = event.clientX - g.x;
-  const elapsed = Math.max(1, performance.now() - g.time);
-  const threshold = Math.min(64, comparison.clientWidth * .19);
-  const advance = Math.abs(dx) >= threshold || (Math.abs(dx) >= 24 && Math.abs(dx) / elapsed >= .35);
-  const next = cancelled || !advance ? g.index : clampPlan(g.index + (dx < 0 ? 1 : -1));
-  // Release immediately eases to an exact page position, never a partial offset.
-  selectPlan(next);
-}
-comparison.addEventListener('pointerup', event => releaseGesture(event));
-comparison.addEventListener('pointercancel', event => releaseGesture(event, true));
-comparison.addEventListener('lostpointercapture', event => releaseGesture(event, true));
 function onArrow(event) {
   if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
@@ -254,11 +265,12 @@ function onArrow(event) {
 }
 comparison.addEventListener('keydown', onArrow);
 nav.addEventListener('keydown', onArrow);
-window.addEventListener('resize', () => selectPlan(activePlan, false), {passive:true});
-if ('ResizeObserver' in window) {
-  const resizeObserver = new ResizeObserver(fitHeight);
-  resizeObserver.observe(table);
-}
+window.addEventListener('resize', () => {
+  const width = comparison.clientWidth;
+  if (width !== lastWidth) { lastWidth = width; selectPlan(activePlan, false); }
+  else fitHeight();
+}, {passive:true});
+if ('ResizeObserver' in window) new ResizeObserver(fitHeight).observe(table);
 document.fonts?.ready.then(fitHeight);
 selectPlan(0, false);
 
