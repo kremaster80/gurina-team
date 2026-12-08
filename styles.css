@@ -121,7 +121,7 @@ main,footer{max-width:1180px;margin:0 auto}
 }
 .plan-nav button[aria-pressed=true]{color:#fff}
 .plan-nav button:focus-visible{outline-offset:-3px}
-.comparison{overflow:hidden;overflow:clip;touch-action:pan-y pinch-zoom;overscroll-behavior-x:none;overflow-anchor:none}
+.comparison{overflow:hidden;touch-action:pan-y;overscroll-behavior-x:none;overflow-anchor:none}
 .comparison:focus-visible{outline-offset:-3px}
 .plan-track{width:300%;position:relative;transform:translate3d(0,0,0);will-change:transform;user-select:none;-webkit-user-select:none}
 .plan-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:left}
