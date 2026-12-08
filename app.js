@@ -146,59 +146,131 @@ const nav = document.querySelector('.plan-nav');
 const tabs = [...document.querySelectorAll('[data-plan]')];
 const columns = [...headRow.children];
 const lists = [...extraRow.children].map(cell => cell.firstElementChild);
+// Full-height snap areas are more reliable than table header cells on mobile Safari.
+const snapPoints = columns.map((_, i) => {
+  const point = el('div', 'plan-snap-point');
+  point.setAttribute('aria-hidden', 'true');
+  point.style.left = (i * 100 / columns.length) + '%';
+  track.append(point);
+  return point;
+});
 let activePlan = 0;
+let requestedPlan = null;
+let gesture = null;
+let settleTimer = 0;
 let scrollFrame = 0;
+const clampPlan = i => Math.max(0, Math.min(columns.length - 1, i));
 
-function columnWidth() { return columns[0].getBoundingClientRect().width; }
-function currentIndex() {
-  const max = comparison.scrollWidth - comparison.clientWidth;
-  if (max > 1 && comparison.scrollLeft >= max - 3) return columns.length - 1;
-  return Math.min(columns.length - 1, Math.max(0, Math.round(comparison.scrollLeft / Math.max(columnWidth(), 1))));
+function planOffset(index) {
+  const max = Math.max(0, comparison.scrollWidth - comparison.clientWidth);
+  return Math.max(0, Math.min(max, index * comparison.clientWidth));
 }
-// Shared rows keep exactly the same geometry across all three plans.
-// Fit the visible plan's actual content so shorter tariffs do not end in a blank panel.
+function currentIndex() {
+  let nearest = 0;
+  for (let i = 1; i < columns.length; i++) {
+    if (Math.abs(comparison.scrollLeft - planOffset(i)) < Math.abs(comparison.scrollLeft - planOffset(nearest))) nearest = i;
+  }
+  return nearest;
+}
+// Fit the selected tariff only after snapping, avoiding height changes mid-gesture.
 function fitHeight() {
   const list = lists[activePlan];
   if (!list) return;
   const height = Math.ceil(list.getBoundingClientRect().bottom - table.getBoundingClientRect().top + 1);
   if (height > 0) comparison.style.height = height + 'px';
 }
-function syncTabs() {
-  activePlan = currentIndex();
-  nav.style.setProperty('--active-plan', String(activePlan));
-  tabs.forEach((button, index) => {
-    button.setAttribute('aria-pressed', String(index === activePlan));
-  });
+function paintTabs(index) {
+  nav.style.setProperty('--active-plan', String(index));
+  tabs.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+}
+function commitPlan(index) {
+  activePlan = index;
+  requestedPlan = null;
+  paintTabs(index);
   fitHeight();
 }
+function queueSettle(delay = 160) {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settle, delay);
+}
+function settle() {
+  if (gesture) return;
+  const index = requestedPlan ?? currentIndex();
+  const left = planOffset(index);
+  if (Math.abs(comparison.scrollLeft - left) > 1) {
+    // Native snap/scrollend is not consistent across browsers. Enforce the
+    // exact destination after inertial scrolling has stopped.
+    comparison.scrollTo({left, behavior: requestedPlan === null && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant'});
+    if (requestedPlan === null) {
+      requestedPlan = index;
+      queueSettle();
+      return;
+    }
+  }
+  commitPlan(index);
+}
 function scrollToPlan(index) {
+  requestedPlan = clampPlan(index);
+  paintTabs(requestedPlan);
   comparison.scrollTo({
-    left: Math.max(0, Math.min(index * columnWidth(), comparison.scrollWidth - comparison.clientWidth)),
+    left: planOffset(requestedPlan),
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   });
+  queueSettle();
 }
 tabs.forEach((button, index) => button.addEventListener('click', () => scrollToPlan(index)));
 comparison.addEventListener('scroll', () => {
+  queueSettle();
   if (scrollFrame) return;
-  scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; syncTabs(); });
-}, { passive: true });
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    paintTabs(requestedPlan ?? currentIndex());
+  });
+}, {passive:true});
+comparison.addEventListener('scrollend', () => queueSettle(70), {passive:true});
+comparison.addEventListener('touchstart', event => {
+  clearTimeout(settleTimer);
+  requestedPlan = null;
+  if (event.touches.length !== 1) { gesture = null; return; }
+  const touch = event.touches[0];
+  gesture = {x:touch.clientX, y:touch.clientY, index:currentIndex()};
+}, {passive:true});
+comparison.addEventListener('touchend', event => {
+  if (!gesture) { queueSettle(); return; }
+  const touch = event.changedTouches[0], start = gesture;
+  gesture = null;
+  if (!touch) { queueSettle(); return; }
+  const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+  if (Math.abs(dx) > Math.abs(dy) * 1.15 && Math.abs(dx) >= 12) {
+    const threshold = Math.min(42, comparison.clientWidth * .12);
+    const index = clampPlan(start.index + (Math.abs(dx) >= threshold ? (dx < 0 ? 1 : -1) : 0));
+    // Let native inertia finish; then guarantee the intended page.
+    requestedPlan = index;
+    paintTabs(index);
+  }
+  queueSettle();
+}, {passive:true});
+comparison.addEventListener('touchcancel', () => {gesture = null; queueSettle();}, {passive:true});
 function onArrow(event) {
   if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  scrollToPlan(Math.max(0, Math.min(columns.length - 1, activePlan + (event.key === 'ArrowRight' ? 1 : -1))));
+  scrollToPlan(clampPlan((requestedPlan ?? currentIndex()) + (event.key === 'ArrowRight' ? 1 : -1)));
 }
 comparison.addEventListener('keydown', onArrow);
 nav.addEventListener('keydown', onArrow);
 window.addEventListener('resize', () => {
-  comparison.scrollTo({left: activePlan * columnWidth(), behavior:'instant'});
-  syncTabs();
-}, { passive: true });
+  clearTimeout(settleTimer);
+  gesture = null;
+  requestedPlan = null;
+  comparison.scrollTo({left:planOffset(activePlan), behavior:'instant'});
+  commitPlan(activePlan);
+}, {passive:true});
 if ('ResizeObserver' in window) {
   const resizeObserver = new ResizeObserver(fitHeight);
   resizeObserver.observe(table);
 }
 document.fonts?.ready.then(fitHeight);
-syncTabs();
+commitPlan(currentIndex());
 
 const managerLink = document.querySelector('#manager-link');
 if (managerLink && config.managerUrl.startsWith('https://')) {
