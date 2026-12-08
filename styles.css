@@ -7,7 +7,7 @@
   --line-soft:rgba(255,255,255,.06);
   --text:#f4f4f1;
   --muted:rgba(244,244,241,.70);
-  --muted-2:rgba(244,244,241,.46);
+  --muted-2:rgba(244,244,241,.66);
   --green:#57da82;
   --red:#ff6262;
 }
@@ -99,7 +99,7 @@ main,footer{max-width:1180px;margin:0 auto}
   gap:8px;
 }
 .plan-nav button{
-  min-height:42px;
+  min-height:44px;
   border-radius:999px;
   border:1px solid var(--line);
   background:rgba(15,15,15,.42);
@@ -116,7 +116,7 @@ main,footer{max-width:1180px;margin:0 auto}
 
 .comparison-wrap{
   border-radius:24px;
-  background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+  background:linear-gradient(180deg, rgba(12,12,12,.62), rgba(12,12,12,.56));
   border:1px solid rgba(255,255,255,.10);
   backdrop-filter:blur(16px);
   -webkit-backdrop-filter:blur(16px);
@@ -131,11 +131,22 @@ main,footer{max-width:1180px;margin:0 auto}
   scrollbar-width:none;
 }
 .comparison::-webkit-scrollbar{display:none}
-.plan-track{display:flex;align-items:stretch;width:255%}
-.plan-column{flex:0 0 33.333333%;min-width:0;scroll-snap-align:start;border-right:1px solid var(--line-soft)}
-.plan-column:last-child{border-right:0}
-.plan-heading{background:rgba(17,17,17,.72);padding:18px 15px;border-bottom:1px solid var(--line-soft)}
+.plan-track{width:264%}
+.plan-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:left}
+.plan-table th,.plan-table td{width:33.333333%;min-width:0;vertical-align:top;border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft)}
+.plan-table th:last-child,.plan-table td:last-child{border-right:0}
+.plan-table tr:last-child td{border-bottom:0}
+.plan-heading{background:rgba(17,17,17,.72);padding:20px 16px;font-weight:400;scroll-snap-align:start}
 .plan-heading .plan-title{min-height:2.16em}
+.shared-row td{padding:14px 16px}
+.extras-row td{padding:0;border-top:1px solid var(--line)}
+.plan-features{margin:0;padding:0;list-style:none}
+.plan-features .feature{margin:0;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.plan-features .feature:last-child{border-bottom:0}
+.plan-features .feature.excluded:not(.excluded + .excluded){border-top:1px solid var(--line)}
+.feature-text{min-width:0;overflow-wrap:break-word}
+.feature.note{padding-left:26px;color:var(--text);font-weight:400}
+.plan-title{min-height:2.16em}
 .plan-features{margin:0;padding:0;list-style:none}
 .plan-features .feature{margin:0;padding:13px 15px;border-bottom:1px solid var(--line-soft)}
 .plan-features .feature:last-child{border-bottom:0}
@@ -164,8 +175,8 @@ main,footer{max-width:1180px;margin:0 auto}
   display:flex;
   gap:10px;
   align-items:flex-start;
-  font-size:14px;
-  line-height:1.42;
+  font-size:15px;
+  line-height:1.5;
   color:var(--text);
 }
 .feature + .feature{margin-top:12px}
@@ -238,7 +249,7 @@ footer{padding:18px 20px calc(22px + env(safe-area-inset-bottom))}
   .hero{min-height:72svh;padding:34px 34px 28px}
   .plans{padding:20px 34px 0}
   .plan-track{width:100%}
-  .plan-heading{padding:18px}.plan-features .feature{padding:14px 18px}
+  .plan-heading{padding:20px}.shared-row td,.plan-features .feature{padding:15px 20px}
   .plan-nav{display:none}
   footer{padding-left:34px;padding-right:34px}
 }
@@ -253,3 +264,11 @@ footer{padding:18px 20px calc(22px + env(safe-area-inset-bottom))}
 .enrollment[href]:active{background:rgba(255,255,255,.28)}
 .enrollment[aria-disabled=true]{cursor:default}
 @media(min-width:900px){.enrollment{margin-top:28px}}
+
+/* Visible keyboard focus, readable glass surfaces and non-swipe navigation. */
+.comparison:focus-visible{outline-offset:-3px}
+.plan-nav button{min-width:0;padding:8px 4px;font-size:14px}
+.plan-table .feature{gap:10px}
+.plan-table .mark{flex-shrink:0}
+@media(max-width:360px){.hero h1 .solid{font-size:clamp(58px,19vw,72px)}.hero h1 .outline{font-size:clamp(58px,18vw,68px)}.plan-heading,.shared-row td,.plan-features .feature{padding-left:12px;padding-right:12px}.plan-title{font-size:20px}.plan-price{font-size:32px}.plan-nav{gap:5px}}
+@media(prefers-reduced-motion:reduce){.plan-nav button,.enrollment{transition:none}}
