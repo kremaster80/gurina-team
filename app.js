@@ -104,7 +104,8 @@ for (const plan of plans) {
     );
     th.append(regular,
       el('div', 'plan-early-label', 'Предварительная запись'),
-      el('div', 'plan-price plan-price-early', plan.early));
+      el('div', 'plan-price plan-price-early', plan.early),
+      el('p', 'plan-offer-duration', 'Предложение действует всего месяц.'));
   } else {
     th.append(el('div', 'plan-price', plan.price));
   }
