@@ -121,11 +121,9 @@ main,footer{max-width:1180px;margin:0 auto}
 }
 .plan-nav button[aria-pressed=true]{color:#fff}
 .plan-nav button:focus-visible{outline-offset:-3px}
-.comparison{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overflow-anchor:none}
-.comparison::-webkit-scrollbar{display:none}
+.comparison{overflow:hidden;overflow:clip;touch-action:pan-y pinch-zoom;overscroll-behavior-x:none;overflow-anchor:none}
 .comparison:focus-visible{outline-offset:-3px}
-.plan-track{width:300%;position:relative}
-.plan-snap-point{position:absolute;top:0;bottom:0;width:33.333333%;pointer-events:none;scroll-snap-align:start;scroll-snap-stop:always}
+.plan-track{width:300%;position:relative;transform:translate3d(0,0,0);will-change:transform;user-select:none;-webkit-user-select:none}
 .plan-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:left}
 .plan-table th,.plan-table td{width:33.333333%;min-width:0;vertical-align:top}
 .plan-heading{padding:28px 24px 23px;font-weight:400}
