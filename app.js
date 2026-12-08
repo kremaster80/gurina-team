@@ -77,11 +77,12 @@ const el = (tag, cls, text) => {
 // Compare equivalent topics in real shared rows, not independent list offsets.
 // Only the remaining plan-specific conditions use compact independent lists.
 const sharedRows = [[5,4,4],[8,7,5],[9,8,6],[10,9,7],[1,1,1],[3,2,3],[2,null,2]];
-// The Full and Light plans share two additional exact benefits.
-const pairedRows = [[0,0],[6,5]];
+// Align two identical Full/Light benefits and the comparable technique check.
+// The third row also absorbs the height of the long Home training description.
+const pairedRows = [[0,0],[6,5],[4,3]];
 // Home's group-training description occupies its own vertically merged area.
 // The personal report starts both Light and Home's remaining lists.
-const extraOrders = [[4,7],[10,3,6],[8]];
+const extraOrders = [[7],[10,6],[8]];
 const track = document.querySelector('#plan-track');
 const table = el('table', 'plan-table');
 table.setAttribute('aria-label', 'Сравнение трёх тарифов');
@@ -138,7 +139,7 @@ for (const [rowIndex, pair] of pairedRows.entries()) {
     tr.append(td);
   });
   if (rowIndex === 0) {
-    const homeCell = el('td');
+    const homeCell = el('td', 'home-training-cell');
     homeCell.rowSpan = pairedRows.length;
     homeCell.append(feature(plans[2].items[0]));
     tr.append(homeCell);
