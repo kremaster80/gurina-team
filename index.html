@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#090909">
   <meta name="description" content="Gurina Team — проект, который включает в себя индивидуальную работу.">
   <title>Gurina Team</title>
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <link rel="preload" as="image" href="assets/frames/000.webp">
 </head>
 <body>
@@ -33,14 +33,14 @@
     <section class="plans" id="plans" aria-labelledby="plans-title">
       <div class="plans-head">
         <h2 id="plans-title">Тарифы</h2>
-        <div class="plan-nav" aria-label="Перейти к тарифу">
-          <button type="button" data-plan="0" aria-pressed="true">Полное</button>
-          <button type="button" data-plan="1" aria-pressed="false">Лайт</button>
-          <button type="button" data-plan="2" aria-pressed="false">Я дома</button>
-        </div>
       </div>
 
       <div class="comparison-wrap">
+        <div class="plan-nav" aria-label="Выбрать тариф" role="group">
+          <button type="button" data-plan="0" aria-label="Полное сопровождение" aria-controls="comparison" aria-pressed="true">Полное</button>
+          <button type="button" data-plan="1" aria-label="Сопровождение Лайт" aria-controls="comparison" aria-pressed="false">Лайт</button>
+          <button type="button" data-plan="2" aria-controls="comparison" aria-pressed="false">Я дома</button>
+        </div>
         <div class="comparison" id="comparison" tabindex="0" aria-label="Сравнение тарифов. Свайпайте вправо и влево.">
           <div class="plan-track" id="plan-track"></div>
         </div>
@@ -67,6 +67,6 @@
     </div>
   </aside>
 
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>
