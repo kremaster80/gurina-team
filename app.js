@@ -156,6 +156,7 @@ const snapPoints = columns.map((_, i) => {
 });
 let activePlan = 0;
 let requestedPlan = null;
+let snapAttempted = false;
 let gesture = null;
 let settleTimer = 0;
 let scrollFrame = 0;
@@ -186,6 +187,7 @@ function paintTabs(index) {
 function commitPlan(index) {
   activePlan = index;
   requestedPlan = null;
+  snapAttempted = false;
   paintTabs(index);
   fitHeight();
 }
@@ -198,19 +200,18 @@ function settle() {
   const index = requestedPlan ?? currentIndex();
   const left = planOffset(index);
   if (Math.abs(comparison.scrollLeft - left) > 1) {
-    // Native snap/scrollend is not consistent across browsers. Enforce the
-    // exact destination after inertial scrolling has stopped.
-    comparison.scrollTo({left, behavior: requestedPlan === null && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant'});
-    if (requestedPlan === null) {
-      requestedPlan = index;
-      queueSettle();
-      return;
-    }
+    // Prefer a smooth correction, with an exact final fallback if needed.
+    const smooth = !snapAttempted && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestedPlan = index;
+    snapAttempted = true;
+    comparison.scrollTo({left, behavior: smooth ? 'smooth' : 'instant'});
+    if (smooth) { queueSettle(200); return; }
   }
   commitPlan(index);
 }
 function scrollToPlan(index) {
   requestedPlan = clampPlan(index);
+  snapAttempted = true;
   paintTabs(requestedPlan);
   comparison.scrollTo({
     left: planOffset(requestedPlan),
@@ -231,6 +232,7 @@ comparison.addEventListener('scrollend', () => queueSettle(70), {passive:true});
 comparison.addEventListener('touchstart', event => {
   clearTimeout(settleTimer);
   requestedPlan = null;
+  snapAttempted = false;
   if (event.touches.length !== 1) { gesture = null; return; }
   const touch = event.touches[0];
   gesture = {x:touch.clientX, y:touch.clientY, index:currentIndex()};
