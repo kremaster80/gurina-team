@@ -128,7 +128,11 @@ main,footer{max-width:1180px;margin:0 auto}
 .plan-table th,.plan-table td{width:33.333333%;min-width:0;vertical-align:top}
 .plan-heading{padding:28px 24px 23px;font-weight:400}
 .plan-price{font-size:clamp(40px,11vw,56px);line-height:1;font-weight:700;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-.plan-early{margin-top:9px;font-size:13px;color:var(--muted);line-height:1.45}
+.plan-regular{display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:var(--muted)}
+.plan-regular-label{font-size:12px;line-height:1.35;font-weight:400}
+.plan-regular-amount{display:inline-block;font-size:clamp(23px,6.2vw,30px);line-height:1.18;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums;text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:currentColor;text-decoration-skip-ink:none;white-space:nowrap}
+.plan-early-label{margin-top:16px;font-size:15px;line-height:1.35;font-weight:700;color:var(--text)}
+.plan-price-early{margin-top:7px;white-space:nowrap}
 .shared-row td{padding:6px 20px;vertical-align:top}
 .shared-row:first-child td{padding-top:16px;border-top:1px solid var(--line)}
 .extras-row td{padding:0}
