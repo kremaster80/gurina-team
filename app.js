@@ -1,6 +1,10 @@
 'use strict';
 
-const config = { socials: [], managerUrl: '' }; // Set the approved HTTPS contact URL here.
+const config = {
+  socials: [],
+  managerUrl: '',
+  earlyBooking: true // Set false when preliminary booking ends; regular prices remain.
+};
 
 const plans = [
   {
@@ -92,8 +96,18 @@ for (const plan of plans) {
   const th = el('th', 'plan-heading');
   th.scope = 'col';
   th.setAttribute('aria-label', plan.title);
-  th.append(el('div', 'plan-price', plan.price),
-    el('div', 'plan-early', 'предварительный список заходит за ' + plan.early));
+  if (config.earlyBooking && plan.early) {
+    const regular = el('div', 'plan-regular');
+    regular.append(
+      el('span', 'plan-regular-label', 'Основная стоимость'),
+      el('s', 'plan-regular-amount', plan.price)
+    );
+    th.append(regular,
+      el('div', 'plan-early-label', 'Предварительная запись'),
+      el('div', 'plan-price plan-price-early', plan.early));
+  } else {
+    th.append(el('div', 'plan-price', plan.price));
+  }
   headRow.append(th);
 }
 head.append(headRow);
