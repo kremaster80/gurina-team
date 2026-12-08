@@ -76,8 +76,8 @@ const el = (tag, cls, text) => {
 
 // Compare equivalent topics in real shared rows, not independent list offsets.
 // Only the remaining plan-specific conditions use compact independent lists.
-const sharedRows = [[5,4,4],[8,7,5],[9,8,6],[10,9,7],[1,1,1],[3,2,3],[2,null,2],[0,0,0]];
-const extraOrders = [[6,4,7],[5,3,6,10],[8]];
+const sharedRows = [[5,4,4],[8,7,5],[9,8,6],[10,9,7],[1,1,1],[3,2,3],[2,null,2]];
+const extraOrders = [[0,6,4,7],[0,5,3,6,10],[0,8]];
 const track = document.querySelector('#plan-track');
 const table = el('table', 'plan-table');
 table.setAttribute('aria-label', 'Сравнение трёх тарифов');
@@ -86,8 +86,8 @@ const headRow = el('tr');
 for (const plan of plans) {
   const th = el('th', 'plan-heading');
   th.scope = 'col';
-  th.append(el('h3', 'plan-title', plan.title),
-    el('div', 'plan-price', plan.price),
+  th.setAttribute('aria-label', plan.title);
+  th.append(el('div', 'plan-price', plan.price),
     el('div', 'plan-early', 'предварительный список заходит за ' + plan.early));
   headRow.append(th);
 }
@@ -142,34 +142,62 @@ table.append(body);
 track.append(table);
 
 const comparison = document.querySelector('#comparison');
+const nav = document.querySelector('.plan-nav');
 const tabs = [...document.querySelectorAll('[data-plan]')];
 const columns = [...headRow.children];
+const lists = [...extraRow.children].map(cell => cell.firstElementChild);
+let activePlan = 0;
+let scrollFrame = 0;
+
 function columnWidth() { return columns[0].getBoundingClientRect().width; }
 function currentIndex() {
   const max = comparison.scrollWidth - comparison.clientWidth;
   if (max > 1 && comparison.scrollLeft >= max - 3) return columns.length - 1;
   return Math.min(columns.length - 1, Math.max(0, Math.round(comparison.scrollLeft / Math.max(columnWidth(), 1))));
 }
+// Shared rows keep exactly the same geometry across all three plans.
+// Fit the visible plan's actual content so shorter tariffs do not end in a blank panel.
+function fitHeight() {
+  const list = lists[activePlan];
+  if (!list) return;
+  const height = Math.ceil(list.getBoundingClientRect().bottom - table.getBoundingClientRect().top + 1);
+  if (height > 0) comparison.style.height = height + 'px';
+}
 function syncTabs() {
-  const active = currentIndex();
+  activePlan = currentIndex();
+  nav.style.setProperty('--active-plan', String(activePlan));
   tabs.forEach((button, index) => {
-    button.setAttribute('aria-pressed', String(index === active));
+    button.setAttribute('aria-pressed', String(index === activePlan));
   });
+  fitHeight();
 }
 function scrollToPlan(index) {
   comparison.scrollTo({
     left: Math.max(0, Math.min(index * columnWidth(), comparison.scrollWidth - comparison.clientWidth)),
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   });
 }
 tabs.forEach((button, index) => button.addEventListener('click', () => scrollToPlan(index)));
-comparison.addEventListener('scroll', syncTabs, { passive: true });
-comparison.addEventListener('keydown', event => {
-  if (event.target !== comparison || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+comparison.addEventListener('scroll', () => {
+  if (scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; syncTabs(); });
+}, { passive: true });
+function onArrow(event) {
+  if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  scrollToPlan(Math.max(0, Math.min(columns.length - 1, currentIndex() + (event.key === 'ArrowRight' ? 1 : -1))));
-});
-window.addEventListener('resize', syncTabs, { passive: true });
+  scrollToPlan(Math.max(0, Math.min(columns.length - 1, activePlan + (event.key === 'ArrowRight' ? 1 : -1))));
+}
+comparison.addEventListener('keydown', onArrow);
+nav.addEventListener('keydown', onArrow);
+window.addEventListener('resize', () => {
+  comparison.scrollTo({left: activePlan * columnWidth(), behavior:'instant'});
+  syncTabs();
+}, { passive: true });
+if ('ResizeObserver' in window) {
+  const resizeObserver = new ResizeObserver(fitHeight);
+  resizeObserver.observe(table);
+}
+document.fonts?.ready.then(fitHeight);
 syncTabs();
 
 const managerLink = document.querySelector('#manager-link');
