@@ -146,133 +146,121 @@ const nav = document.querySelector('.plan-nav');
 const tabs = [...document.querySelectorAll('[data-plan]')];
 const columns = [...headRow.children];
 const lists = [...extraRow.children].map(cell => cell.firstElementChild);
-// Full-height snap areas are more reliable than table header cells on mobile Safari.
-const snapPoints = columns.map((_, i) => {
-  const point = el('div', 'plan-snap-point');
-  point.setAttribute('aria-hidden', 'true');
-  point.style.left = (i * 100 / columns.length) + '%';
-  track.append(point);
-  return point;
-});
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let activePlan = 0;
-let requestedPlan = null;
-let snapAttempted = false;
 let gesture = null;
-let settleTimer = 0;
-let scrollFrame = 0;
+let heightTimer = 0;
+let moving = false;
 const clampPlan = i => Math.max(0, Math.min(columns.length - 1, i));
+const pageTransform = i => 'translate3d(' + (-100 * i / columns.length) + '%,0,0)';
 
-function planOffset(index) {
-  const max = Math.max(0, comparison.scrollWidth - comparison.clientWidth);
-  return Math.max(0, Math.min(max, index * comparison.clientWidth));
+function planHeight(index) {
+  return Math.ceil(lists[index].getBoundingClientRect().bottom - table.getBoundingClientRect().top + 1);
 }
-function currentIndex() {
-  let nearest = 0;
-  for (let i = 1; i < columns.length; i++) {
-    if (Math.abs(comparison.scrollLeft - planOffset(i)) < Math.abs(comparison.scrollLeft - planOffset(nearest))) nearest = i;
-  }
-  return nearest;
-}
-// Fit the selected tariff only after snapping, avoiding height changes mid-gesture.
 function fitHeight() {
-  const list = lists[activePlan];
-  if (!list) return;
-  const height = Math.ceil(list.getBoundingClientRect().bottom - table.getBoundingClientRect().top + 1);
+  if (gesture?.axis === 'x' || moving) return;
+  const height = planHeight(activePlan);
   if (height > 0) comparison.style.height = height + 'px';
 }
-function paintTabs(index) {
-  nav.style.setProperty('--active-plan', String(index));
-  tabs.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+function paintTabs() {
+  nav.style.setProperty('--active-plan', String(activePlan));
+  tabs.forEach((button, i) => button.setAttribute('aria-pressed', String(i === activePlan)));
 }
-function commitPlan(index) {
-  activePlan = index;
-  requestedPlan = null;
-  snapAttempted = false;
-  paintTabs(index);
+function finishTransition() {
+  clearTimeout(heightTimer);
+  moving = false;
   fitHeight();
 }
-function queueSettle(delay = 160) {
-  clearTimeout(settleTimer);
-  settleTimer = setTimeout(settle, delay);
-}
-function settle() {
-  if (gesture) return;
-  const index = requestedPlan ?? currentIndex();
-  const left = planOffset(index);
-  if (Math.abs(comparison.scrollLeft - left) > 1) {
-    // Prefer a smooth correction, with an exact final fallback if needed.
-    const smooth = !snapAttempted && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestedPlan = index;
-    snapAttempted = true;
-    comparison.scrollTo({left, behavior: smooth ? 'smooth' : 'instant'});
-    if (smooth) { queueSettle(200); return; }
-  }
-  commitPlan(index);
-}
-function scrollToPlan(index) {
-  requestedPlan = clampPlan(index);
-  snapAttempted = true;
-  paintTabs(requestedPlan);
-  comparison.scrollTo({
-    left: planOffset(requestedPlan),
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-  });
-  queueSettle();
-}
-tabs.forEach((button, index) => button.addEventListener('click', () => scrollToPlan(index)));
-comparison.addEventListener('scroll', () => {
-  queueSettle();
-  if (scrollFrame) return;
-  scrollFrame = requestAnimationFrame(() => {
-    scrollFrame = 0;
-    paintTabs(requestedPlan ?? currentIndex());
-  });
-}, {passive:true});
-comparison.addEventListener('scrollend', () => queueSettle(70), {passive:true});
-comparison.addEventListener('touchstart', event => {
-  clearTimeout(settleTimer);
-  requestedPlan = null;
-  snapAttempted = false;
-  if (event.touches.length !== 1) { gesture = null; return; }
-  const touch = event.touches[0];
-  gesture = {x:touch.clientX, y:touch.clientY, index:currentIndex()};
-}, {passive:true});
-comparison.addEventListener('touchend', event => {
-  if (!gesture) { queueSettle(); return; }
-  const touch = event.changedTouches[0], start = gesture;
+function selectPlan(index, animate = true) {
+  index = clampPlan(index);
+  const previous = activePlan;
   gesture = null;
-  if (!touch) { queueSettle(); return; }
-  const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-  if (Math.abs(dx) > Math.abs(dy) * 1.15 && Math.abs(dx) >= 12) {
-    const threshold = Math.min(42, comparison.clientWidth * .12);
-    const index = clampPlan(start.index + (Math.abs(dx) >= threshold ? (dx < 0 ? 1 : -1) : 0));
-    // Let native inertia finish; then guarantee the intended page.
-    requestedPlan = index;
-    paintTabs(index);
+  clearTimeout(heightTimer);
+  moving = animate && !reducedMotion.matches;
+  // Do not clip either tariff while it is moving. Shrink to its exact height at the end.
+  if (moving) {
+    const height = Math.max(planHeight(previous), planHeight(index), comparison.clientHeight);
+    if (height > 0) comparison.style.height = height + 'px';
   }
-  queueSettle();
+  activePlan = index;
+  paintTabs();
+  track.style.transition = moving ? 'transform 280ms cubic-bezier(.22,.75,.22,1)' : 'none';
+  track.style.transform = pageTransform(index);
+  if (moving) heightTimer = setTimeout(finishTransition, 340);
+  else finishTransition();
+}
+function visualOffset() {
+  const transform = getComputedStyle(track).transform;
+  try { return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41; }
+  catch { return -activePlan * comparison.clientWidth; }
+}
+tabs.forEach((button, index) => button.addEventListener('click', () => selectPlan(index)));
+track.addEventListener('transitionend', event => {
+  if (event.target === track && event.propertyName === 'transform' && !gesture) finishTransition();
+});
+
+// One controller owns the horizontal position. No native horizontal scroll,
+// no scroll-snap races, no delayed scrollend corrections on iOS.
+comparison.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+  gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, axis:null,
+    index:activePlan, time:performance.now(), offset:0};
 }, {passive:true});
-comparison.addEventListener('touchcancel', () => {gesture = null; queueSettle();}, {passive:true});
+comparison.addEventListener('pointermove', event => {
+  const g = gesture;
+  if (!g || g.id !== event.pointerId) return;
+  const dx = event.clientX - g.x, dy = event.clientY - g.y;
+  if (!g.axis) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+    if (Math.abs(dy) >= Math.abs(dx)) { gesture = null; return; }
+    g.axis = 'x';
+    g.offset = visualOffset();
+    clearTimeout(heightTimer);
+    moving = false;
+    track.style.transition = 'none';
+    comparison.style.height = Math.max(planHeight(g.index),
+      planHeight(clampPlan(g.index - 1)), planHeight(clampPlan(g.index + 1))) + 'px';
+    try { comparison.setPointerCapture(event.pointerId); } catch {}
+  }
+  if (g.axis === 'x') {
+    const width = comparison.clientWidth;
+    const min = -clampPlan(g.index + 1) * width;
+    const max = -clampPlan(g.index - 1) * width;
+    const offset = Math.max(min, Math.min(max, g.offset + dx));
+    track.style.transform = 'translate3d(' + offset + 'px,0,0)';
+    if (event.cancelable) event.preventDefault();
+  }
+}, {passive:false});
+function releaseGesture(event, cancelled = false) {
+  const g = gesture;
+  if (!g || g.id !== event.pointerId) return;
+  gesture = null;
+  if (g.axis !== 'x') return;
+  const dx = event.clientX - g.x;
+  const elapsed = Math.max(1, performance.now() - g.time);
+  const threshold = Math.min(64, comparison.clientWidth * .19);
+  const advance = Math.abs(dx) >= threshold || (Math.abs(dx) >= 24 && Math.abs(dx) / elapsed >= .35);
+  const next = cancelled || !advance ? g.index : clampPlan(g.index + (dx < 0 ? 1 : -1));
+  // Release immediately eases to an exact page position, never a partial offset.
+  selectPlan(next);
+}
+comparison.addEventListener('pointerup', event => releaseGesture(event));
+comparison.addEventListener('pointercancel', event => releaseGesture(event, true));
+comparison.addEventListener('lostpointercapture', event => releaseGesture(event, true));
 function onArrow(event) {
   if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  scrollToPlan(clampPlan((requestedPlan ?? currentIndex()) + (event.key === 'ArrowRight' ? 1 : -1)));
+  selectPlan(activePlan + (event.key === 'ArrowRight' ? 1 : -1));
 }
 comparison.addEventListener('keydown', onArrow);
 nav.addEventListener('keydown', onArrow);
-window.addEventListener('resize', () => {
-  clearTimeout(settleTimer);
-  gesture = null;
-  requestedPlan = null;
-  comparison.scrollTo({left:planOffset(activePlan), behavior:'instant'});
-  commitPlan(activePlan);
-}, {passive:true});
+window.addEventListener('resize', () => selectPlan(activePlan, false), {passive:true});
 if ('ResizeObserver' in window) {
   const resizeObserver = new ResizeObserver(fitHeight);
   resizeObserver.observe(table);
 }
 document.fonts?.ready.then(fitHeight);
-commitPlan(currentIndex());
+selectPlan(0, false);
 
 const managerLink = document.querySelector('#manager-link');
 if (managerLink && config.managerUrl.startsWith('https://')) {
